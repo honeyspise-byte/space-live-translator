@@ -64,6 +64,10 @@ python server.py --self-test
 2. この画面の「スペースのタブ音を選んで通訳開始」を押し、X のタブを選んで左下の「タブの音声も共有する」にチェックを入れる。
 3. 日本語の声と字幕で聞く。止めるときは「通訳を停止」またはブラウザ上部の「共有を停止」を押す。
 
+### 今後の拡張予定
+
+- **話す側（双方向通訳モード）**：自分のマイクで話した日本語を英語・韓国語・中国語・スペイン語などへリアルタイム音声通訳し、読み上げ・コピペ用の大型カンペ表示および仮想オーディオ出力先切替（`setSinkId`）に対応する拡張を予定しています。
+
 ---
 
 ## English Guide
@@ -89,6 +93,10 @@ python server.py --port 8765
 - **Windows one-click launch**: double-click `start_translator.bat`
 - **macOS / Linux launch**: `bash start_translator.sh`
 - Open `http://127.0.0.1:8765` in Chrome, click the Start button, pick the tab playing audio, and check **"Share tab audio"**.
+
+### Roadmap
+
+- **Bidirectional Speaking Mode**: Speak Japanese into your microphone and stream real-time translated audio (English, Korean, Chinese, Spanish, French, German) with a large copyable teleprompter card and selectable output devices (`setSinkId`) for virtual audio routing.
 
 ---
 
