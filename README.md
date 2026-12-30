@@ -1,10 +1,10 @@
-## スペース同時通訳リスナー / Space Live Translator v1.0 (MIT)
+## スペース同時通訳リスナー / Space Live Translator v1.1 (MIT)
 
-海外の X スペースやブラウザ上のライブ配信音声を外側から拾い、`gemini-4-live-translate` で **日本語の音声とリアルタイム対訳字幕** に変換して聞くための軽量ローカルツールです。
+海外の X スペースやブラウザ上のライブ配信音声を外側から拾って **日本語の声＋字幕で聞き**、自分の日本語マイク音声を **英語など6言語の音声＋大型カンペへリアルタイム通訳して返す**、軽量ローカル双方向ツールです。上部の切替で **「聞くのみ（シンプル）」** にも1クリックで戻せます。
 
-A lightweight local web app that captures live audio from a browser tab (such as X Spaces) or microphone and streams real-time speech-to-speech translation plus bilingual subtitles using `gemini-4-live-translate`.
+A lightweight local two-way live translator for browser tabs (such as X Spaces) and microphones, powered by `gemini-4-live-translate`. Listen in Japanese and reply in English, Korean, Chinese, Spanish, French, or German — or switch to **Listen Only** mode in one click.
 
-![Space Live Translator v1.0](docs/screenshot-v1.png)
+![Space Live Translator v1.1](docs/screenshot-v1.1.png)
 
 ---
 
@@ -13,10 +13,10 @@ A lightweight local web app that captures live audio from a browser tab (such as
 ### 主な特徴
 
 - **X 側へ一切干渉しない安全設計**：非公式 API やボットを使わず、Chrome などのタブ音声（`getDisplayMedia` ＋ `suppressLocalAudioPlayback`）を外側から受け取るだけです。普段どおりに視聴するのと同じ状態で使えます。
-- **70言語以上の自動判別と同時通訳**：`gemini-4-live-translate`（`v1beta`）を使い、話し終わりを待たず約1〜2秒遅れの日本語音声と字幕を返します。安定ボイス（`Fola`）と話者の声色コピーを切り替えできます。
-- **二ヶ国語放送風の音量ミキサー**：Chrome タブ共有時は元のタブ音を自動消音し、初期値で「日本語通訳 `100%` ＋ 原音 `15%`」で聞けます。画面全体共有やマイク入力時は、二重音を防ぐため原音モニターを自動オフにします。
-- **60分枠の自動再接続**：連続接続上限（約60分）に近づく `GoAway` を検知し、タブ共有を止めずに裏でセッションをつなぎ直します。
-- **対訳タイムラインの保存**：確定した時刻・原文・日本語訳を `.md` ファイルとして1クリック保存できます。
+- **聞く＋話す（双方向）＆ シンプル切替**：画面右上で「聞く＋話す（双方向）」と「聞くのみ（シンプル）」をいつでも切り替えできます。
+- **聞く側（相手 → 日本語）**：70言語以上を自動判別し、約1〜2秒遅れの日本語音声と字幕を返します。Chrome タブ共有時は元のタブ音を自動消音し、初期値で「日本語通訳 `100%` ＋ 原音 `15%`」で聞けます。画面全体共有やマイク入力時は二重音防止のため原音モニターを自動オフにします。
+- **話す側（日本語 → 6言語）**：英語・韓国語・中国語・スペイン語・フランス語・ドイツ語に対応。`長押し` または `連続トーク` 中だけマイク音声を送り、発話中は聞く側の音量を自動で `25%` に下げます。大型カンペ（1クリックコピー付）を表示し、出力先（`setSinkId`）で `VB-Cable` 等の仮想ケーブルを選べば通訳音声をそのままスペースのマイクへ流せます。
+- **60分枠の自動再接続＆対訳メモ保存**：連続接続上限（約60分）に近づく `GoAway` を検知して自動再接続し、聞く・話す双方の確定ログを `.md` ファイルとして1クリック保存できます。
 
 ### 60秒クイックスタート
 
@@ -58,15 +58,19 @@ python server.py --self-test
 - **macOS / Linux**：`bash start_translator.sh`
 - **手動起動（ポート指定も可）**：`python server.py --port 8765`
 
-### 使い方（3ステップ）
+### 使い方
+
+**聞く側（スペース → 日本語）**
 
 1. 別タブで聞きたい X スペースを開く。
-2. この画面の「スペースのタブ音を選んで通訳開始」を押し、X のタブを選んで左下の「タブの音声も共有する」にチェックを入れる。
-3. 日本語の声と字幕で聞く。止めるときは「通訳を停止」またはブラウザ上部の「共有を停止」を押す。
+2. 「スペースのタブ音を選んで通訳開始」を押し、X のタブ＋左下「タブの音声も共有する」にチェックを入れて共有する。
+3. 日本語の声と字幕で聞く。
 
-### 今後の拡張予定
+**話す側（日本語 → 英語など）**
 
-- **話す側（双方向通訳モード）**：自分のマイクで話した日本語を英語・韓国語・中国語・スペイン語などへリアルタイム音声通訳し、読み上げ・コピペ用の大型カンペ表示および仮想オーディオ出力先切替（`setSinkId`）に対応する拡張を予定しています。
+1. 相手言語・入力マイク・（必要なら仮想オーディオなどの）出力先を選び、「話すマイクを準備」を押す。
+2. 「押している間だけ話す（長押し）」または「連続トーク ON」で日本語を話す。
+3. 大型カンペを読み上げるか、出力先に流した通訳音声で会話する。
 
 ---
 
@@ -74,10 +78,11 @@ python server.py --self-test
 
 ### Key Features
 
-- **Zero Platform Interference**: Captures browser tab audio externally via `getDisplayMedia` with `suppressLocalAudioPlayback: true` — no unofficial APIs, no injected bots, no account automation.
-- **Real-Time Speech-to-Speech Translation**: Powered by `gemini-4-live-translate` (`v1beta`), auto-detects 70+ spoken languages and streams low-latency translated audio and live dual transcripts (`Fola` preset voice or speaker voice replication).
-- **Dual-Audio Style Volume Mixer**: Automatically suppresses raw tab audio on Chrome tab share so you can blend translated speech (`100%` default) over quiet original audio (`15%` default). Automatically mutes the original monitor on full-screen or microphone input to prevent echo.
-- **Auto-Reconnect & Markdown Export**: Seamlessly rotates sessions on `GoAway` (~60 min limit) without stopping tab capture, and exports timestamped bilingual transcripts as `.md`.
+- **Zero Platform Interference**: Captures browser tab audio externally via `getDisplayMedia` with `suppressLocalAudioPlayback: true` — no unofficial APIs, no bots, no account automation.
+- **Two-Way Live Translation + Simple Mode**: Toggle between **Listen + Speak (Two-Way)** and **Listen Only (Simple)** at any time.
+- **Listen (`Any Language -> JA`)**: Auto-detects 70+ spoken languages via `gemini-4-live-translate` (`v1beta`), blending translated speech (`100%`) over quiet raw tab audio (`15%`). Automatically disables raw monitoring on full-screen or mic input.
+- **Speak (`JA -> EN / KO / ZH / ES / FR / DE`)**: Push-to-talk or continuous toggle sends mic audio only while active and automatically ducks the Listen panel to `25%`. Includes a large one-click copyable teleprompter card and selectable output devices (`setSinkId`) for routing into virtual cables like `VB-Cable`.
+- **Auto-Reconnect & Shared Markdown Export**: Seamlessly rotates sessions on `GoAway` (~60 min limit) and saves both sides of the conversation to a timestamped `.md` log.
 
 ### 60-Second Quick Start
 
@@ -92,16 +97,11 @@ python server.py --port 8765
 
 - **Windows one-click launch**: double-click `start_translator.bat`
 - **macOS / Linux launch**: `bash start_translator.sh`
-- Open `http://127.0.0.1:8765` in Chrome, click the Start button, pick the tab playing audio, and check **"Share tab audio"**.
-
-### Roadmap
-
-- **Bidirectional Speaking Mode**: Speak Japanese into your microphone and stream real-time translated audio (English, Korean, Chinese, Spanish, French, German) with a large copyable teleprompter card and selectable output devices (`setSinkId`) for virtual audio routing.
 
 ---
 
 ## 注意事項 / Notes
 
 - **API 利用料 / API Usage**：翻訳には利用者自身の `GEMINI_API_KEY`（Google AI Studio 無料枠、または有料／クレジット枠）を使用します。キー文字列は画面・ログ・リポジトリへ一切出力・保存しません。
-- **利用範囲 / Terms & Consent**：個人視聴を目的に、各配信プラットフォームの規約およびお住まいの地域の法令（録音や同意に関するルールなど）を守ってご利用ください。
+- **利用範囲 / Terms & Consent**：個人視聴・双方向会話の補助を目的に、各配信プラットフォームの規約およびお住まいの地域の法令（録音や同意に関するルールなど）を守ってご利用ください。
 - **ライセンス / License**：MIT License（詳細は [LICENSE](LICENSE) を参照）。

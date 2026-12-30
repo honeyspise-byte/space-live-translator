@@ -13,12 +13,22 @@ from google.genai import types
 import uvicorn
 
 APP_NAME = "スペース同時通訳リスナー"
-APP_VERSION = "1.0"
+APP_VERSION = "1.1"
 MODEL_NAME = "gemini-4-live-translate"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 SILENCE_100MS_PCM16K = b"\x00" * 3200
 ALLOWED_VOICES = {"Fola", "replicate"}
+ALLOWED_ROLES = {"listen", "speak"}
+SUPPORTED_TARGETS = {
+    "ja": "Japanese",
+    "en": "English",
+    "ko": "Korean",
+    "zh": "Mandarin Chinese",
+    "es": "Spanish",
+    "fr": "French",
+    "de": "German",
+}
 
 BASE_DIR = Path(__file__).resolve().parent
 INDEX_HTML = BASE_DIR / "static" / "index.html"
@@ -65,7 +75,12 @@ def _is_leading_tiny_zero_pcm(chunk: bytes) -> bool:
     return False
 
 
-def _build_live_config(target: str, voice: str, echo: str) -> types.LiveConnectConfig:
+def _build_live_config(
+    target: str,
+    voice: str,
+    echo: str,
+    role: str = "listen",
+) -> types.LiveConnectConfig:
     speech_config = None
     if voice != "replicate":
         speech_config = types.SpeechConfig(
@@ -79,6 +94,12 @@ def _build_live_config(target: str, voice: str, echo: str) -> types.LiveConnectC
         system_instruction = (
             "Translate spoken audio accurately and naturally into clear, "
             "easy-to-follow spoken Japanese. Keep proper nouns and technical terms natural."
+        )
+    elif target in SUPPORTED_TARGETS:
+        lang_name = SUPPORTED_TARGETS[target]
+        system_instruction = (
+            f"Translate spoken audio accurately and naturally into clear, conversational spoken "
+            f"{lang_name} suitable for a live audio space. Keep proper nouns and technical terms natural."
         )
 
     kwargs = {
@@ -113,12 +134,17 @@ def _sanitize_error_message(exc: Exception) -> str:
 
 def _run_self_test() -> int:
     assert INDEX_HTML.is_file(), f"Missing UI file: {INDEX_HTML}"
-    cfg_ja = _build_live_config("ja", "Fola", "0")
-    cfg_en = _build_live_config("en", "replicate", "1")
+    cfg_ja = _build_live_config("ja", "Fola", "0", "listen")
+    cfg_en = _build_live_config("en", "replicate", "1", "speak")
+    cfg_en_fola = _build_live_config("en", "Fola", "0", "speak")
+    cfg_ko_rep = _build_live_config("ko", "replicate", "0", "speak")
     assert cfg_ja.translation_config.target_language_code == "ja"
     assert cfg_ja.speech_config is not None
     assert cfg_en.translation_config.target_language_code == "en"
     assert cfg_en.speech_config is None
+    assert "English" in (cfg_en_fola.system_instruction or "")
+    assert "Korean" in (cfg_ko_rep.system_instruction or "")
+    assert cfg_ko_rep.speech_config is None
     route_paths = {getattr(r, "path", "") for r in app.routes}
     for required in ("/", "/api/health", "/ws"):
         assert required in route_paths, f"Missing route: {required}"
@@ -151,6 +177,7 @@ async def health():
             "app": APP_NAME,
             "version": APP_VERSION,
             "model": MODEL_NAME,
+            "targets": list(SUPPORTED_TARGETS.keys()),
             "api_key_ready": bool(os.environ.get("GEMINI_API_KEY")),
         },
         headers={"Cache-Control": "no-store"},
@@ -165,6 +192,8 @@ async def websocket_bridge(websocket: WebSocket):
     voice_raw = (websocket.query_params.get("voice") or "Fola").strip()
     voice = voice_raw if voice_raw in ALLOWED_VOICES else "Fola"
     echo = "1" if websocket.query_params.get("echo") == "1" else "0"
+    role_raw = (websocket.query_params.get("role") or "listen").strip().lower()
+    role = role_raw if role_raw in ALLOWED_ROLES else "listen"
 
     if not os.environ.get("GEMINI_API_KEY"):
         await _safe_send_json(
@@ -178,7 +207,7 @@ async def websocket_bridge(websocket: WebSocket):
         return
 
     client = genai.Client(http_options={"api_version": "v1beta"})
-    config = _build_live_config(target=target, voice=voice, echo=echo)
+    config = _build_live_config(target=target, voice=voice, echo=echo, role=role)
 
     audio_queue: asyncio.Queue[bytes] = asyncio.Queue(maxsize=80)
     client_alive = True
@@ -225,18 +254,26 @@ async def websocket_bridge(websocket: WebSocket):
         while client_alive:
             rotate_session = False
             sent_audio_in_session = False
-            logger.info("Connecting Live Translate session (target=%s, voice=%s, echo=%s)", target, voice, echo)
+            logger.info(
+                "Connecting Live Translate session (role=%s, target=%s, voice=%s, echo=%s)",
+                role,
+                target,
+                voice,
+                echo,
+            )
             try:
                 async with client.aio.live.connect(model=MODEL_NAME, config=config) as session:
                     reconnect_count = 0
-                    status_msg = (
-                        "同時通訳中（70言語以上自動判別 → 日本語）"
-                        if target == "ja"
-                        else f"同時通訳中（自動判別 → {target}）"
-                    )
+                    if role == "speak":
+                        status_msg = f"話す通訳スタンバイ完了（日本語 → {target.upper()}）"
+                    elif target == "ja":
+                        status_msg = "同時通訳中（70言語以上自動判別 → 日本語）"
+                    else:
+                        status_msg = f"同時通訳中（自動判別 → {target}）"
+
                     if not await _safe_send_json(
                         websocket,
-                        {"type": "status", "state": "listening", "message": status_msg},
+                        {"type": "status", "state": "listening", "role": role, "message": status_msg},
                     ):
                         break
 
@@ -266,6 +303,7 @@ async def websocket_bridge(websocket: WebSocket):
                                         {
                                             "type": "status",
                                             "state": "reconnecting",
+                                            "role": role,
                                             "message": "連続60分枠の自動つなぎ直し中...",
                                         },
                                     )
@@ -334,7 +372,7 @@ async def websocket_bridge(websocket: WebSocket):
                 if not client_alive or stop_event.is_set():
                     break
                 safe_msg = _sanitize_error_message(exc)
-                logger.warning("Live Translate session error: %s", safe_msg)
+                logger.warning("Live Translate session error (role=%s): %s", role, safe_msg)
                 reconnect_count += 1
                 if reconnect_count > max_error_retries or "APIキー" in safe_msg or "上限" in safe_msg:
                     await _safe_send_json(websocket, {"type": "error", "message": safe_msg})
@@ -344,6 +382,7 @@ async def websocket_bridge(websocket: WebSocket):
                     {
                         "type": "status",
                         "state": "reconnecting",
+                        "role": role,
                         "message": f"接続を再試行しています... ({reconnect_count}/{max_error_retries})",
                     },
                 )
@@ -356,7 +395,7 @@ async def websocket_bridge(websocket: WebSocket):
             await reader_task
         with suppress(Exception):
             await websocket.close()
-        logger.info("WebSocket session closed")
+        logger.info("WebSocket session closed (role=%s)", role)
 
 
 def main() -> int:
