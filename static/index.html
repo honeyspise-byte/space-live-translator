@@ -840,11 +840,16 @@
             </div>
           </div>
           <div class="control-group">
-            <span class="control-label">通訳ボイス</span>
-            <div class="segmented">
-              <button type="button" class="seg-btn active" id="voiceFolaBtn">安定（Fola）</button>
-              <button type="button" class="seg-btn" id="voiceRepBtn">話者の声色</button>
-            </div>
+            <label class="control-label" for="listenVoiceSelect">通訳ボイス（7種）</label>
+            <select id="listenVoiceSelect">
+              <option value="Fola" selected>Fola（標準・安定 - おすすめ）</option>
+              <option value="Zephyr">Zephyr（明るく軽やか・女声）</option>
+              <option value="Aoede">Aoede（やわらか自然・女声）</option>
+              <option value="Kore">Kore（落ち着き明瞭・女声）</option>
+              <option value="Puck">Puck（明るくテンポ良・男声）</option>
+              <option value="Charon">Charon（落ち着き低音・男声）</option>
+              <option value="replicate">声色をまねる（自動コピー）</option>
+            </select>
           </div>
         </div>
 
@@ -922,11 +927,16 @@
             </select>
           </div>
           <div class="control-group">
-            <span class="control-label">通訳ボイス</span>
-            <div class="segmented">
-              <button type="button" class="seg-btn active" id="speakVoiceFolaBtn">安定（Fola）</button>
-              <button type="button" class="seg-btn" id="speakVoiceRepBtn">自分の声色</button>
-            </div>
+            <label class="control-label" for="speakVoiceSelect">通訳ボイス（7種）</label>
+            <select id="speakVoiceSelect">
+              <option value="Fola" selected>Fola（標準・安定 - おすすめ）</option>
+              <option value="Zephyr">Zephyr（明るく軽やか・女声）</option>
+              <option value="Aoede">Aoede（やわらか自然・女声）</option>
+              <option value="Kore">Kore（落ち着き明瞭・女声）</option>
+              <option value="Puck">Puck（明るくテンポ良・男声）</option>
+              <option value="Charon">Charon（落ち着き低音・男声）</option>
+              <option value="replicate">声色をまねる（自動コピー）</option>
+            </select>
           </div>
         </div>
 
@@ -1011,8 +1021,7 @@
         listenStatusText: document.getElementById('listenStatusText'),
         srcTabBtn: document.getElementById('srcTabBtn'),
         srcMicBtn: document.getElementById('srcMicBtn'),
-        voiceFolaBtn: document.getElementById('voiceFolaBtn'),
-        voiceRepBtn: document.getElementById('voiceRepBtn'),
+        listenVoiceSelect: document.getElementById('listenVoiceSelect'),
         listenStartBtn: document.getElementById('listenStartBtn'),
         listenStopBtn: document.getElementById('listenStopBtn'),
         listenNote: document.getElementById('listenNote'),
@@ -1032,8 +1041,7 @@
         speakBadge: document.getElementById('speakBadge'),
         speakStatusText: document.getElementById('speakStatusText'),
         speakTargetSelect: document.getElementById('speakTargetSelect'),
-        speakVoiceFolaBtn: document.getElementById('speakVoiceFolaBtn'),
-        speakVoiceRepBtn: document.getElementById('speakVoiceRepBtn'),
+        speakVoiceSelect: document.getElementById('speakVoiceSelect'),
         speakMicSelect: document.getElementById('speakMicSelect'),
         speakOutSelect: document.getElementById('speakOutSelect'),
         speakPrepBtn: document.getElementById('speakPrepBtn'),
@@ -1393,8 +1401,7 @@
       function setListenControls(running) {
         ui.srcTabBtn.disabled = running;
         ui.srcMicBtn.disabled = running;
-        ui.voiceFolaBtn.disabled = running;
-        ui.voiceRepBtn.disabled = running;
+        ui.listenVoiceSelect.disabled = running;
         ui.listenStartBtn.disabled = running;
         ui.listenStopBtn.disabled = !running;
       }
@@ -1991,15 +1998,8 @@
         updateListenStartLabel();
         setOriginalMonitorMode(false, NO_ORIG_HINT);
       });
-      ui.voiceFolaBtn.addEventListener('click', () => {
-        listen.voiceMode = 'Fola';
-        ui.voiceFolaBtn.classList.add('active');
-        ui.voiceRepBtn.classList.remove('active');
-      });
-      ui.voiceRepBtn.addEventListener('click', () => {
-        listen.voiceMode = 'replicate';
-        ui.voiceRepBtn.classList.add('active');
-        ui.voiceFolaBtn.classList.remove('active');
+      ui.listenVoiceSelect.addEventListener('change', () => {
+        listen.voiceMode = ui.listenVoiceSelect.value;
       });
       ui.listenStartBtn.addEventListener('click', startListen);
       ui.listenStopBtn.addEventListener('click', () => stopListen());
@@ -2015,21 +2015,10 @@
           connectSpeakWebSocket();
         }
       });
-      ui.speakVoiceFolaBtn.addEventListener('click', () => {
-        if (speak.voiceMode === 'Fola') return;
-        speak.voiceMode = 'Fola';
-        ui.speakVoiceFolaBtn.classList.add('active');
-        ui.speakVoiceRepBtn.classList.remove('active');
-        if (speak.prepared) {
-          commitSpeakTurn();
-          connectSpeakWebSocket();
-        }
-      });
-      ui.speakVoiceRepBtn.addEventListener('click', () => {
-        if (speak.voiceMode === 'replicate') return;
-        speak.voiceMode = 'replicate';
-        ui.speakVoiceRepBtn.classList.add('active');
-        ui.speakVoiceFolaBtn.classList.remove('active');
+      ui.speakVoiceSelect.addEventListener('change', () => {
+        const nextVoice = ui.speakVoiceSelect.value;
+        if (speak.voiceMode === nextVoice) return;
+        speak.voiceMode = nextVoice;
         if (speak.prepared) {
           commitSpeakTurn();
           connectSpeakWebSocket();

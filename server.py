@@ -18,7 +18,16 @@ MODEL_NAME = "gemini-4-live-translate"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
 SILENCE_100MS_PCM16K = b"\x00" * 3200
-ALLOWED_VOICES = {"Fola", "replicate"}
+ALLOWED_VOICES = {
+    "Fola",
+    "Zephyr",
+    "Aoede",
+    "Kore",
+    "Puck",
+    "Charon",
+    "replicate",
+}
+VOICE_LIST = ["Fola", "Zephyr", "Aoede", "Kore", "Puck", "Charon", "replicate"]
 ALLOWED_ROLES = {"listen", "speak"}
 SUPPORTED_TARGETS = {
     "ja": "Japanese",
@@ -136,13 +145,16 @@ def _run_self_test() -> int:
     assert INDEX_HTML.is_file(), f"Missing UI file: {INDEX_HTML}"
     cfg_ja = _build_live_config("ja", "Fola", "0", "listen")
     cfg_en = _build_live_config("en", "replicate", "1", "speak")
-    cfg_en_fola = _build_live_config("en", "Fola", "0", "speak")
+    cfg_en_zephyr = _build_live_config("en", "Zephyr", "0", "speak")
+    cfg_ja_charon = _build_live_config("ja", "Charon", "0", "listen")
     cfg_ko_rep = _build_live_config("ko", "replicate", "0", "speak")
     assert cfg_ja.translation_config.target_language_code == "ja"
     assert cfg_ja.speech_config is not None
     assert cfg_en.translation_config.target_language_code == "en"
     assert cfg_en.speech_config is None
-    assert "English" in (cfg_en_fola.system_instruction or "")
+    assert "English" in (cfg_en_zephyr.system_instruction or "")
+    assert cfg_en_zephyr.speech_config is not None
+    assert cfg_ja_charon.speech_config is not None
     assert "Korean" in (cfg_ko_rep.system_instruction or "")
     assert cfg_ko_rep.speech_config is None
     route_paths = {getattr(r, "path", "") for r in app.routes}
@@ -178,6 +190,7 @@ async def health():
             "version": APP_VERSION,
             "model": MODEL_NAME,
             "targets": list(SUPPORTED_TARGETS.keys()),
+            "voices": VOICE_LIST,
             "api_key_ready": bool(os.environ.get("GEMINI_API_KEY")),
         },
         headers={"Cache-Control": "no-store"},
