@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>スペース同時通訳リスナー v1.0</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #161d24;
+      --surface-elevated: #1d2630;
+      --border: #2a3642;
+      --text: #e7edf2;
+      --text-muted: #98a6b3;
+      --accent: #14b8a6;
+      --accent-hover: #0d9488;
+      --accent-soft: rgba(20, 184, 166, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.16);
+      --danger: #f43f5e;
+      --danger-soft: rgba(244, 63, 94, 0.14);
+      --idle: #64748b;
+      --radius: 12px;
+      --shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', 'Yu Gothic UI', 'Meiryo', sans-serif;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 20px 24px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .title-group {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+
+    .version-tag {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 9px;
+    }
+
+    .status-area {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--idle);
+      flex-shrink: 0;
+    }
+
+    .status-badge[data-state="listening"] {
+      color: #5eead4;
+      border-color: rgba(20, 184, 166, 0.45);
+      background: var(--accent-soft);
+    }
+
+    .status-badge[data-state="listening"] .status-dot {
+      background: var(--accent);
+      box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.2);
+    }
+
+    .status-badge[data-state="reconnecting"] {
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.45);
+      background: var(--amber-soft);
+    }
+
+    .status-badge[data-state="reconnecting"] .status-dot {
+      background: var(--amber);
+    }
+
+    .status-badge[data-state="error"] {
+      color: #fda4af;
+      border-color: rgba(244, 63, 94, 0.45);
+      background: var(--danger-soft);
+    }
+
+    .status-badge[data-state="error"] .status-dot {
+      background: var(--danger);
+    }
+
+    .meter-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .meter-track {
+      width: 96px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      border-radius: 999px;
+      transition: width 60ms linear;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+
+    .steps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .step-item {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .step-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      color: #5eead4;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .step-text {
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .error-banner {
+      display: none;
+      background: var(--danger-soft);
+      border: 1px solid rgba(244, 63, 94, 0.5);
+      color: #fecdd3;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    .error-banner.visible {
+      display: block;
+    }
+
+    .controls-top {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .control-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 4px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: transparent;
+      cursor: pointer;
+      transition: background 120ms ease, color 120ms ease;
+    }
+
+    .seg-btn:hover:not(:disabled) {
+      color: var(--text);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .seg-btn.active {
+      background: var(--surface-elevated);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px var(--border);
+    }
+
+    .seg-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .action-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: none;
+      border-radius: 10px;
+      padding: 12px 22px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      background: var(--accent);
+      color: #042f2e;
+      cursor: pointer;
+      transition: background 120ms ease, opacity 120ms ease;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      color: #f0fdfa;
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-stop {
+      appearance: none;
+      border: 1px solid rgba(244, 63, 94, 0.5);
+      border-radius: 10px;
+      padding: 11px 18px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      background: var(--danger-soft);
+      color: #fecdd3;
+      cursor: pointer;
+      transition: background 120ms ease, opacity 120ms ease;
+    }
+
+    .btn-stop:hover:not(:disabled) {
+      background: rgba(244, 63, 94, 0.25);
+    }
+
+    .btn-stop:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .btn-ghost {
+      appearance: none;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      background: var(--surface-elevated);
+      color: var(--text);
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease;
+    }
+
+    .btn-ghost:hover:not(:disabled) {
+      border-color: #475569;
+      background: #25303d;
+    }
+
+    .btn-ghost:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .status-note {
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-left: auto;
+    }
+
+    .mixer-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .slider-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      font-size: 13px;
+    }
+
+    .slider-val {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      color: #5eead4;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    input[type="range"]:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .slider-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+      min-height: 18px;
+    }
+
+    .live-stage {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      box-shadow: var(--shadow);
+      min-height: 132px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .stage-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .lang-pill {
+      display: none;
+      font-size: 11px;
+      font-weight: 700;
+      color: #5eead4;
+      background: var(--accent-soft);
+      border: 1px solid rgba(20, 184, 166, 0.35);
+      border-radius: 999px;
+      padding: 1px 8px;
+    }
+
+    .lang-pill.visible {
+      display: inline-block;
+    }
+
+    .live-ja {
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.45;
+      color: var(--text);
+      word-break: break-word;
+      min-height: 36px;
+    }
+
+    .live-ja.placeholder {
+      color: #64748b;
+      font-weight: 500;
+      font-size: 18px;
+    }
+
+    .live-src {
+      font-size: 14px;
+      color: var(--text-muted);
+      word-break: break-word;
+      min-height: 22px;
+    }
+
+    .timeline-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .timeline-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    .timeline-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .timeline-list {
+      max-height: 320px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-right: 4px;
+    }
+
+    .timeline-empty {
+      font-size: 13px;
+      color: #64748b;
+      padding: 20px 8px;
+      text-align: center;
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 10px;
+    }
+
+    .tl-item {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .tl-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .tl-ja {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .tl-src {
+      font-size: 13px;
+      color: var(--text-muted);
+      word-break: break-word;
+    }
+
+    @media (max-width: 780px) {
+      .steps-grid,
+      .controls-top,
+      .mixer-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .status-note {
+        margin-left: 0;
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title-group">
+        <div class="title">スペース同時通訳リスナー</div>
+        <span class="version-tag">v1.0 / 聞く専用</span>
+      </div>
+      <div class="status-area">
+        <div class="meter-wrap" aria-label="入力音量レベル">
+          <span>入力音量</span>
+          <div class="meter-track"><div class="meter-fill" id="meterFill"></div></div>
+        </div>
+        <div class="status-badge" id="statusBadge" data-state="idle">
+          <span class="status-dot"></span>
+          <span id="statusText">待機中</span>
+        </div>
+      </div>
+    </header>
+
+    <section class="card" aria-label="使い方3ステップ">
+      <div class="steps-grid">
+        <div class="step-item">
+          <span class="step-num">1</span>
+          <div class="step-text">別タブでXスペースを開く</div>
+        </div>
+        <div class="step-item">
+          <span class="step-num">2</span>
+          <div class="step-text">「スペースのタブ音を選んで通訳開始」を押し、Xのタブ＋左下「タブの音声も共有する」を選ぶ</div>
+        </div>
+        <div class="step-item">
+          <span class="step-num">3</span>
+          <div class="step-text">日本語の声と字幕で聞く（音量バランスも下で調整OK）</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="error-banner" id="errorBanner" role="alert"></div>
+
+    <section class="card" aria-label="通訳操作パネル">
+      <div class="controls-top">
+        <div class="control-group">
+          <span class="control-label">入力元</span>
+          <div class="segmented" role="group" aria-label="入力元の切替">
+            <button type="button" class="seg-btn active" id="srcTabBtn" data-source="tab">ブラウザのタブ音（おすすめ）</button>
+            <button type="button" class="seg-btn" id="srcMicBtn" data-source="mic">マイク入力（スマホ再生など）</button>
+          </div>
+        </div>
+        <div class="control-group">
+          <span class="control-label">通訳ボイス</span>
+          <div class="segmented" role="group" aria-label="通訳ボイスの切替">
+            <button type="button" class="seg-btn active" id="voiceFolaBtn" data-voice="Fola">安定ボイス（おすすめ・Fola）</button>
+            <button type="button" class="seg-btn" id="voiceRepBtn" data-voice="replicate">話者の声色をまねる</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button type="button" class="btn-primary" id="startBtn">スペースのタブ音を選んで通訳開始</button>
+        <button type="button" class="btn-stop" id="stopBtn" disabled>通訳を停止</button>
+        <span class="status-note" id="connectionNote">X側へは一切干渉せず、外側の音だけを翻訳します。</span>
+      </div>
+
+      <div class="mixer-grid">
+        <div class="slider-box">
+          <div class="slider-head">
+            <label for="jaVolSlider">日本語通訳の音量</label>
+            <span class="slider-val" id="jaVolVal">100%</span>
+          </div>
+          <input type="range" id="jaVolSlider" min="0" max="150" step="1" value="100" />
+          <div class="slider-hint">AIが話す日本語の声の大きさを調整します。</div>
+        </div>
+        <div class="slider-box">
+          <div class="slider-head">
+            <label for="origVolSlider">元のスペース音量</label>
+            <span class="slider-val" id="origVolVal">15%</span>
+          </div>
+          <input type="range" id="origVolSlider" min="0" max="100" step="1" value="15" />
+          <div class="slider-hint" id="origVolHint">Chromeタブ共有時は元のタブ音を自動消音し、この音量でうっすら残します。</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="live-stage" aria-label="いま通訳中の日本語">
+      <div class="stage-label">
+        <span>いま通訳中の日本語</span>
+        <span class="lang-pill" id="liveLangPill"></span>
+      </div>
+      <div class="live-ja placeholder" id="liveJaText">開始ボタンを押すと、ここにリアルタイムで日本語字幕が表示されます。</div>
+      <div class="live-src" id="liveSrcText"></div>
+    </section>
+
+    <section class="card" aria-label="対訳タイムライン">
+      <div class="timeline-header">
+        <div class="timeline-title">対訳タイムライン</div>
+        <div class="timeline-actions">
+          <button type="button" class="btn-ghost" id="saveMdBtn" disabled>字幕メモを保存 (.md)</button>
+          <button type="button" class="btn-ghost" id="clearBtn" disabled>表示をクリア</button>
+        </div>
+      </div>
+      <div class="timeline-list" id="timelineList">
+        <div class="timeline-empty" id="timelineEmpty">確定した通訳ログが時刻つきでここに並びます。</div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    (() => {
+      const ui = {
+        statusBadge: document.getElementById('statusBadge'),
+        statusText: document.getElementById('statusText'),
+        meterFill: document.getElementById('meterFill'),
+        errorBanner: document.getElementById('errorBanner'),
+        srcTabBtn: document.getElementById('srcTabBtn'),
+        srcMicBtn: document.getElementById('srcMicBtn'),
+        voiceFolaBtn: document.getElementById('voiceFolaBtn'),
+        voiceRepBtn: document.getElementById('voiceRepBtn'),
+        startBtn: document.getElementById('startBtn'),
+        stopBtn: document.getElementById('stopBtn'),
+        connectionNote: document.getElementById('connectionNote'),
+        jaVolSlider: document.getElementById('jaVolSlider'),
+        jaVolVal: document.getElementById('jaVolVal'),
+        origVolSlider: document.getElementById('origVolSlider'),
+        origVolVal: document.getElementById('origVolVal'),
+        origVolHint: document.getElementById('origVolHint'),
+        liveLangPill: document.getElementById('liveLangPill'),
+        liveJaText: document.getElementById('liveJaText'),
+        liveSrcText: document.getElementById('liveSrcText'),
+        saveMdBtn: document.getElementById('saveMdBtn'),
+        clearBtn: document.getElementById('clearBtn'),
+        timelineList: document.getElementById('timelineList'),
+        timelineEmpty: document.getElementById('timelineEmpty'),
+      };
+
+      const state = {
+        running: false,
+        sourceMode: 'tab',
+        voiceMode: 'Fola',
+        allowOrigMonitor: true,
+        ws: null,
+        mediaStream: null,
+        captureCtx: null,
+        workletNode: null,
+        workletUrl: null,
+        origGainNode: null,
+        playbackCtx: null,
+        jaGainNode: null,
+        nextPlayTime: 0,
+        activeSources: new Set(),
+        currentJa: '',
+        currentSrc: '',
+        currentLang: '',
+        entries: [],
+      };
+
+      const WORKLET_CODE = `
+        class Pcm16kProcessor extends AudioWorkletProcessor {
+          constructor() {
+            super();
+            this.targetRate = 16000;
+            this.ratio = sampleRate / this.targetRate;
+            this.pos = 0;
+            this.prevSample = 0;
+            this.chunkSamples = 1600;
+            this.outBuffer = new Int16Array(this.chunkSamples);
+            this.outLen = 0;
+            this.rmsSum = 0;
+            this.rmsCount = 0;
+          }
+
+          process(inputs) {
+            const input = inputs[0];
+            if (!input || input.length === 0 || input[0].length === 0) {
+              return true;
+            }
+            const chCount = input.length;
+            const frameLen = input[0].length;
+            const mono = new Float32Array(frameLen);
+            for (let i = 0; i < frameLen; i++) {
+              let sum = 0;
+              for (let ch = 0; ch < chCount; ch++) {
+                sum += input[ch][i] || 0;
+              }
+              const s = sum / chCount;
+              mono[i] = s;
+              this.rmsSum += s * s;
+              this.rmsCount += 1;
+            }
+
+            if (this.ratio === 1) {
+              for (let i = 0; i < frameLen; i++) {
+                this.pushSample(mono[i]);
+              }
+            } else {
+              while (this.pos < frameLen) {
+                const idx = Math.floor(this.pos);
+                const frac = this.pos - idx;
+                const s0 = idx === 0 ? this.prevSample : mono[idx - 1];
+                const s1 = mono[idx];
+                const val = s0 + (s1 - s0) * frac;
+                this.pushSample(val);
+                this.pos += this.ratio;
+              }
+              this.pos -= frameLen;
+            }
+            this.prevSample = mono[frameLen - 1];
+
+            if (this.rmsCount >= Math.max(1024, Math.floor(sampleRate * 0.08))) {
+              const rms = Math.sqrt(this.rmsSum / this.rmsCount);
+              this.port.postMessage({ type: 'level', rms });
+              this.rmsSum = 0;
+              this.rmsCount = 0;
+            }
+            return true;
+          }
+
+          pushSample(v) {
+            const clamped = Math.max(-1, Math.min(1, v));
+            this.outBuffer[this.outLen++] = clamped < 0 ? Math.round(clamped * 32768) : Math.round(clamped * 32767);
+            if (this.outLen >= this.chunkSamples) {
+              const sendCopy = this.outBuffer.slice(0);
+              this.port.postMessage({ type: 'pcm', buffer: sendCopy.buffer }, [sendCopy.buffer]);
+              this.outLen = 0;
+            }
+          }
+        }
+        registerProcessor('pcm-16k-processor', Pcm16kProcessor);
+      `;
+
+      function setStatus(kind, label, noteText) {
+        ui.statusBadge.dataset.state = kind;
+        ui.statusText.textContent = label;
+        if (noteText !== undefined) {
+          ui.connectionNote.textContent = noteText;
+        }
+      }
+
+      function showError(msg) {
+        if (!msg) {
+          ui.errorBanner.textContent = '';
+          ui.errorBanner.classList.remove('visible');
+          return;
+        }
+        ui.errorBanner.textContent = msg;
+        ui.errorBanner.classList.add('visible');
+      }
+
+      function setRunningControls(running) {
+        ui.srcTabBtn.disabled = running;
+        ui.srcMicBtn.disabled = running;
+        ui.voiceFolaBtn.disabled = running;
+        ui.voiceRepBtn.disabled = running;
+        ui.startBtn.disabled = running;
+        ui.stopBtn.disabled = !running;
+      }
+
+      function updateStartLabel() {
+        ui.startBtn.textContent =
+          state.sourceMode === 'tab'
+            ? 'スペースのタブ音を選んで通訳開始'
+            : 'マイク入力で通訳開始';
+      }
+
+      function applyOrigGain() {
+        const pct = Number(ui.origVolSlider.value);
+        ui.origVolVal.textContent = `${pct}%`;
+        if (state.origGainNode) {
+          state.origGainNode.gain.value = state.allowOrigMonitor ? pct / 100 : 0;
+        }
+      }
+
+      function applyJaGain() {
+        const pct = Number(ui.jaVolSlider.value);
+        ui.jaVolVal.textContent = `${pct}%`;
+        if (state.jaGainNode) {
+          state.jaGainNode.gain.value = pct / 100;
+        }
+      }
+
+      function formatTime(d = new Date()) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      }
+
+      function renderLiveStage() {
+        if (state.currentJa) {
+          ui.liveJaText.textContent = state.currentJa;
+          ui.liveJaText.classList.remove('placeholder');
+        } else if (state.running) {
+          ui.liveJaText.textContent = '音声を聞き取っています...';
+          ui.liveJaText.classList.add('placeholder');
+        } else {
+          ui.liveJaText.textContent = '開始ボタンを押すと、ここにリアルタイムで日本語字幕が表示されます。';
+          ui.liveJaText.classList.add('placeholder');
+        }
+
+        ui.liveSrcText.textContent = state.currentSrc || '';
+        if (state.currentLang) {
+          ui.liveLangPill.textContent = state.currentLang;
+          ui.liveLangPill.classList.add('visible');
+        } else {
+          ui.liveLangPill.textContent = '';
+          ui.liveLangPill.classList.remove('visible');
+        }
+      }
+
+      function updateTimelineButtons() {
+        const hasEntries = state.entries.length > 0;
+        ui.saveMdBtn.disabled = !hasEntries;
+        ui.clearBtn.disabled = !hasEntries;
+      }
+
+      function commitTurn() {
+        const ja = state.currentJa.trim();
+        const src = state.currentSrc.trim();
+        if (!ja && !src) return;
+
+        const entry = {
+          time: formatTime(),
+          lang: state.currentLang,
+          ja,
+          src,
+        };
+        state.entries.push(entry);
+        state.currentJa = '';
+        state.currentSrc = '';
+        renderLiveStage();
+
+        if (ui.timelineEmpty) {
+          ui.timelineEmpty.style.display = 'none';
+        }
+
+        const item = document.createElement('div');
+        item.className = 'tl-item';
+
+        const meta = document.createElement('div');
+        meta.className = 'tl-meta';
+        const timeSpan = document.createElement('span');
+        timeSpan.textContent = entry.time;
+        meta.appendChild(timeSpan);
+        if (entry.lang) {
+          const langSpan = document.createElement('span');
+          langSpan.textContent = `[${entry.lang}]`;
+          meta.appendChild(langSpan);
+        }
+        item.appendChild(meta);
+
+        if (entry.ja) {
+          const jaDiv = document.createElement('div');
+          jaDiv.className = 'tl-ja';
+          jaDiv.textContent = entry.ja;
+          item.appendChild(jaDiv);
+        }
+        if (entry.src) {
+          const srcDiv = document.createElement('div');
+          srcDiv.className = 'tl-src';
+          srcDiv.textContent = entry.src;
+          item.appendChild(srcDiv);
+        }
+
+        ui.timelineList.appendChild(item);
+        ui.timelineList.scrollTop = ui.timelineList.scrollHeight;
+        updateTimelineButtons();
+      }
+
+      function schedulePcm24k(arrayBuffer) {
+        if (!state.playbackCtx || !state.jaGainNode) return;
+        const int16 = new Int16Array(arrayBuffer);
+        if (int16.length === 0) return;
+
+        const float32 = new Float32Array(int16.length);
+        for (let i = 0; i < int16.length; i++) {
+          float32[i] = int16[i] / 32768.0;
+        }
+
+        const audioBuf = state.playbackCtx.createBuffer(1, float32.length, 24000);
+        audioBuf.copyToChannel(float32, 0);
+
+        const srcNode = state.playbackCtx.createBufferSource();
+        srcNode.buffer = audioBuf;
+        srcNode.connect(state.jaGainNode);
+
+        const now = state.playbackCtx.currentTime;
+        const startAt = Math.max(now + 0.04, state.nextPlayTime);
+        srcNode.start(startAt);
+        state.nextPlayTime = startAt + audioBuf.duration;
+
+        state.activeSources.add(srcNode);
+        srcNode.onended = () => {
+          state.activeSources.delete(srcNode);
+        };
+      }
+
+      function setOriginalMonitorMode(allowed, hintText) {
+        state.allowOrigMonitor = allowed;
+        ui.origVolSlider.disabled = !allowed;
+        ui.origVolHint.textContent = hintText;
+        applyOrigGain();
+      }
+
+      async function stopSession(reasonMessage) {
+        const wasRunning = state.running;
+        state.running = false;
+
+        commitTurn();
+
+        if (state.ws) {
+          const ws = state.ws;
+          state.ws = null;
+          try {
+            if (ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: 'stop' }));
+            }
+          } catch (_) {}
+          try { ws.close(); } catch (_) {}
+        }
+
+        for (const src of state.activeSources) {
+          try { src.stop(); } catch (_) {}
+        }
+        state.activeSources.clear();
+        state.nextPlayTime = 0;
+
+        if (state.workletNode) {
+          try { state.workletNode.port.onmessage = null; } catch (_) {}
+          try { state.workletNode.disconnect(); } catch (_) {}
+          state.workletNode = null;
+        }
+        if (state.workletUrl) {
+          try { URL.revokeObjectURL(state.workletUrl); } catch (_) {}
+          state.workletUrl = null;
+        }
+        if (state.mediaStream) {
+          for (const t of state.mediaStream.getTracks()) {
+            t.onended = null;
+            try { t.stop(); } catch (_) {}
+          }
+          state.mediaStream = null;
+        }
+        if (state.captureCtx) {
+          try { await state.captureCtx.close(); } catch (_) {}
+          state.captureCtx = null;
+          state.origGainNode = null;
+        }
+        if (state.playbackCtx) {
+          try { await state.playbackCtx.close(); } catch (_) {}
+          state.playbackCtx = null;
+          state.jaGainNode = null;
+        }
+
+        ui.meterFill.style.width = '0%';
+        setRunningControls(false);
+        renderLiveStage();
+
+        if (reasonMessage) {
+          setStatus('error', '停止（エラー）', reasonMessage);
+        } else if (wasRunning) {
+          setStatus('idle', '待機中', '通訳を停止しました。再開するには開始ボタンを押してください。');
+        }
+      }
+
+      async function startSession() {
+        showError('');
+        if (state.running) return;
+
+        let stream = null;
+        let isBrowserTab = false;
+
+        try {
+          if (state.sourceMode === 'tab') {
+            stream = await navigator.mediaDevices.getDisplayMedia({
+              video: { width: { ideal: 320 }, height: { ideal: 180 }, frameRate: { ideal: 1, max: 2 } },
+              audio: {
+                echoCancellation: false,
+                noiseSuppression: false,
+                autoGainControl: false,
+                suppressLocalAudioPlayback: true,
+              },
+            });
+
+            if (stream.getAudioTracks().length === 0) {
+              for (const t of stream.getTracks()) {
+                try { t.stop(); } catch (_) {}
+              }
+              showError(
+                '音声が含まれていません。選ぶ画面で「Chrome タブ」からXスペースを選び、左下の「タブの音声も共有する」にチェックを入れてください。'
+              );
+              setStatus('error', '音声なし', 'タブの音声共有チェックを有効にしてやり直してください。');
+              return;
+            }
+
+            const vTrack = stream.getVideoTracks()[0];
+            const surface = vTrack && vTrack.getSettings ? vTrack.getSettings().displaySurface : '';
+            isBrowserTab = surface === 'browser';
+
+            if (isBrowserTab) {
+              setOriginalMonitorMode(
+                true,
+                'Chromeタブ共有中：元のタブ音は自動消音済みです。このスライダーで原音をうっすら残せます。'
+              );
+            } else {
+              setOriginalMonitorMode(
+                false,
+                '画面全体／マイク時は二重音防止のため原音モニター自動オフ'
+              );
+            }
+          } else {
+            stream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true,
+              },
+              video: false,
+            });
+            setOriginalMonitorMode(
+              false,
+              '画面全体／マイク時は二重音防止のため原音モニター自動オフ'
+            );
+          }
+        } catch (err) {
+          if (err && (err.name === 'NotAllowedError' || err.name === 'AbortError')) {
+            setStatus('idle', '待機中', '共有またはマイク許可がキャンセルされました。');
+            return;
+          }
+          showError(`音声の取得に失敗しました: ${err && err.message ? err.message : err}`);
+          setStatus('error', '開始失敗', 'ブラウザの権限設定を確認してください。');
+          return;
+        }
+
+        state.mediaStream = stream;
+        state.running = true;
+        setRunningControls(true);
+        setStatus('reconnecting', '接続中...', '通訳サーバーへ接続しています...');
+
+        try {
+          const audioTrack = stream.getAudioTracks()[0];
+          audioTrack.onended = () => {
+            if (state.running) stopSession();
+          };
+          const videoTrack = stream.getVideoTracks()[0];
+          if (videoTrack) {
+            videoTrack.onended = () => {
+              if (state.running) stopSession();
+            };
+          }
+
+          const playbackCtx = new AudioContext({ sampleRate: 24000 });
+          await playbackCtx.resume();
+          const jaGainNode = playbackCtx.createGain();
+          jaGainNode.connect(playbackCtx.destination);
+          state.playbackCtx = playbackCtx;
+          state.jaGainNode = jaGainNode;
+          state.nextPlayTime = playbackCtx.currentTime;
+          applyJaGain();
+
+          const captureCtx = new AudioContext();
+          await captureCtx.resume();
+          state.captureCtx = captureCtx;
+
+          const audioOnlyStream = new MediaStream([audioTrack]);
+          const sourceNode = captureCtx.createMediaStreamSource(audioOnlyStream);
+
+          const origGainNode = captureCtx.createGain();
+          sourceNode.connect(origGainNode);
+          origGainNode.connect(captureCtx.destination);
+          state.origGainNode = origGainNode;
+          applyOrigGain();
+
+          const blob = new Blob([WORKLET_CODE], { type: 'application/javascript' });
+          state.workletUrl = URL.createObjectURL(blob);
+          await captureCtx.audioWorklet.addModule(state.workletUrl);
+
+          const workletNode = new AudioWorkletNode(captureCtx, 'pcm-16k-processor');
+          sourceNode.connect(workletNode);
+          state.workletNode = workletNode;
+
+          const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+          const wsUrl = `${wsProto}//${location.host}/ws?target=ja&voice=${encodeURIComponent(state.voiceMode)}&echo=0`;
+          const ws = new WebSocket(wsUrl);
+          ws.binaryType = 'arraybuffer';
+          state.ws = ws;
+
+          workletNode.port.onmessage = (event) => {
+            const msg = event.data;
+            if (!msg) return;
+            if (msg.type === 'level') {
+              const pct = Math.min(100, Math.round(msg.rms * 380));
+              ui.meterFill.style.width = `${pct}%`;
+              return;
+            }
+            if (msg.type === 'pcm' && state.ws && state.ws.readyState === WebSocket.OPEN) {
+              state.ws.send(msg.buffer);
+            }
+          };
+
+          ws.onmessage = (event) => {
+            if (typeof event.data === 'string') {
+              let payload = null;
+              try { payload = JSON.parse(event.data); } catch (_) { return; }
+              if (payload.type === 'status') {
+                setStatus(payload.state || 'listening', payload.state === 'reconnecting' ? '自動再接続中' : '同時通訳中', payload.message || '');
+              } else if (payload.type === 'input_transcript') {
+                state.currentSrc += payload.text || '';
+                if (payload.lang) state.currentLang = payload.lang;
+                renderLiveStage();
+              } else if (payload.type === 'output_transcript') {
+                state.currentJa += payload.text || '';
+                renderLiveStage();
+                if (state.currentJa.length > 200) {
+                  commitTurn();
+                }
+              } else if (payload.type === 'turn_complete') {
+                commitTurn();
+              } else if (payload.type === 'error') {
+                showError(payload.message || '通訳中にエラーが発生しました。');
+                stopSession(payload.message || '通訳中にエラーが発生しました。');
+              }
+              return;
+            }
+            if (event.data instanceof ArrayBuffer) {
+              schedulePcm24k(event.data);
+            }
+          };
+
+          ws.onerror = () => {
+            if (state.running) {
+              showError('ローカル通訳サーバーとの通信に失敗しました。サーバーが起動しているか確認してください。');
+            }
+          };
+
+          ws.onclose = () => {
+            if (state.running) {
+              stopSession('サーバーとの接続が切れました。');
+            }
+          };
+        } catch (err) {
+          showError(`通訳の初期化に失敗しました: ${err && err.message ? err.message : err}`);
+          await stopSession(`初期化エラー: ${err && err.message ? err.message : err}`);
+        }
+      }
+
+      function saveMarkdown() {
+        commitTurn();
+        if (state.entries.length === 0) return;
+
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+        const lines = [
+          `## Xスペース 同時通訳メモ (${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())})`,
+          '',
+        ];
+        for (const e of state.entries) {
+          const langLabel = e.lang ? ` [${e.lang}]` : '';
+          lines.push(`### ${e.time}${langLabel}`);
+          if (e.ja) lines.push(`- **日本語**: ${e.ja}`);
+          if (e.src) lines.push(`- **原文**: ${e.src}`);
+          lines.push('');
+        }
+
+        const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `space_translation_${stamp}.md`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function clearTimeline() {
+        state.entries = [];
+        state.currentJa = '';
+        state.currentSrc = '';
+        state.currentLang = '';
+        renderLiveStage();
+        ui.timelineList.innerHTML = '';
+        ui.timelineList.appendChild(ui.timelineEmpty);
+        ui.timelineEmpty.style.display = 'block';
+        updateTimelineButtons();
+      }
+
+      ui.srcTabBtn.addEventListener('click', () => {
+        state.sourceMode = 'tab';
+        ui.srcTabBtn.classList.add('active');
+        ui.srcMicBtn.classList.remove('active');
+        updateStartLabel();
+        setOriginalMonitorMode(
+          true,
+          'Chromeタブ共有時は元のタブ音を自動消音し、このスライダーで原音をうっすら残します。'
+        );
+      });
+
+      ui.srcMicBtn.addEventListener('click', () => {
+        state.sourceMode = 'mic';
+        ui.srcMicBtn.classList.add('active');
+        ui.srcTabBtn.classList.remove('active');
+        updateStartLabel();
+        setOriginalMonitorMode(
+          false,
+          '画面全体／マイク時は二重音防止のため原音モニター自動オフ'
+        );
+      });
+
+      ui.voiceFolaBtn.addEventListener('click', () => {
+        state.voiceMode = 'Fola';
+        ui.voiceFolaBtn.classList.add('active');
+        ui.voiceRepBtn.classList.remove('active');
+      });
+
+      ui.voiceRepBtn.addEventListener('click', () => {
+        state.voiceMode = 'replicate';
+        ui.voiceRepBtn.classList.add('active');
+        ui.voiceFolaBtn.classList.remove('active');
+      });
+
+      ui.startBtn.addEventListener('click', startSession);
+      ui.stopBtn.addEventListener('click', () => stopSession());
+      ui.jaVolSlider.addEventListener('input', applyJaGain);
+      ui.origVolSlider.addEventListener('input', applyOrigGain);
+      ui.saveMdBtn.addEventListener('click', saveMarkdown);
+      ui.clearBtn.addEventListener('click', clearTimeline);
+
+      fetch('/api/health')
+        .then((r) => r.json())
+        .then((d) => {
+          if (!d.api_key_ready) {
+            showError('環境変数 GEMINI_API_KEY が未設定です。設定後にサーバーを再起動してください。');
+            setStatus('error', 'キー未設定', 'APIキーが見つかりません。');
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>
