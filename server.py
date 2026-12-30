@@ -13,7 +13,7 @@ from google.genai import types
 import uvicorn
 
 APP_NAME = "スペース同時通訳リスナー"
-APP_VERSION = "1.1"
+APP_VERSION = "1.2"
 MODEL_NAME = "gemini-4-live-translate"
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
@@ -322,6 +322,21 @@ async def websocket_bridge(websocket: WebSocket):
                                     )
                                     rotate_session = True
                                     return
+                                um = getattr(msg, "usage_metadata", None)
+                                if um is not None:
+                                    p_tok = int(getattr(um, "prompt_token_count", 0) or 0)
+                                    r_tok = int(getattr(um, "response_token_count", 0) or 0)
+                                    t_tok = int(getattr(um, "total_token_count", 0) or (p_tok + r_tok))
+                                    if t_tok > 0:
+                                        await _safe_send_json(
+                                            websocket,
+                                            {
+                                                "type": "usage",
+                                                "prompt_tokens": p_tok,
+                                                "response_tokens": r_tok,
+                                                "total_tokens": t_tok,
+                                            },
+                                        )
                                 sc = msg.server_content
                                 if not sc:
                                     continue

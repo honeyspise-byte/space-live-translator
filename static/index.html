@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>スペース同時通訳リスナー v1.1</title>
+  <title>スペース同時通訳リスナー v1.2</title>
   <style>
     :root {
       --bg: #0f1419;
@@ -89,6 +89,55 @@
       align-items: center;
       gap: 10px;
       flex-wrap: wrap;
+    }
+
+    .usage-meter {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 4px 6px 4px 12px;
+      font-size: 12px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .usage-text {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .usage-sep {
+      color: #475569;
+    }
+
+    .usage-strong {
+      font-weight: 700;
+      color: var(--accent-text);
+    }
+
+    .usage-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--surface-elevated);
+      color: var(--text-muted);
+      cursor: pointer;
+      text-decoration: none;
+      line-height: 1.4;
+    }
+
+    .usage-btn:hover {
+      color: var(--text);
+      border-color: #475569;
     }
 
     .view-mode-switch {
@@ -796,9 +845,20 @@
     <header>
       <div class="title-group">
         <div class="title">スペース同時通訳リスナー</div>
-        <span class="version-tag">v1.1 / 双方向＆シンプル切替</span>
+        <span class="version-tag">v1.2</span>
       </div>
       <div class="header-right">
+        <div class="usage-meter" id="usageMeter" title="入力: 0 tok / 出力: 0 tok ｜ 有料枠目安（1ドル=150円換算・無料枠キーは$0）">
+          <span class="usage-text">
+            <span>今日 <strong id="usageTime">00:00</strong></span>
+            <span class="usage-sep">｜</span>
+            <span><strong id="usageTok">0</strong> tok</span>
+            <span class="usage-sep">｜</span>
+            <span>目安 <strong class="usage-strong" id="usageUsd">$0.00</strong> <span id="usageJpy">(約0円)</span></span>
+          </span>
+          <button type="button" class="usage-btn" id="usageResetBtn" title="今日の使用量カウントを0に戻す">リセット</button>
+          <a class="usage-btn" href="https://aistudio.google.com/usage" target="_blank" rel="noopener noreferrer" title="Google AI Studio の公式利用状況を開く">Usage ↗</a>
+        </div>
         <div class="view-mode-switch" role="group" aria-label="表示モード切替">
           <button type="button" class="mode-pill active" id="modeBothBtn">聞く＋話す（双方向）</button>
           <button type="button" class="mode-pill" id="modeListenBtn">聞くのみ（シンプル）</button>
@@ -1014,6 +1074,12 @@
         modeListenBtn: document.getElementById('modeListenBtn'),
         panelsGrid: document.getElementById('panelsGrid'),
         errorBanner: document.getElementById('errorBanner'),
+        usageMeter: document.getElementById('usageMeter'),
+        usageTime: document.getElementById('usageTime'),
+        usageTok: document.getElementById('usageTok'),
+        usageUsd: document.getElementById('usageUsd'),
+        usageJpy: document.getElementById('usageJpy'),
+        usageResetBtn: document.getElementById('usageResetBtn'),
 
         // Listen panel
         listenMeter: document.getElementById('listenMeter'),
@@ -1184,6 +1250,107 @@
       const timelineEntries = [];
       const supportsAudioCtxSink =
         typeof AudioContext !== 'undefined' && typeof AudioContext.prototype.setSinkId === 'function';
+
+      const USAGE_STORAGE_KEY = 'slt_daily_usage_v1';
+      function getTodayKey() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      }
+      function loadDailyUsage() {
+        const today = getTodayKey();
+        const empty = { date: today, activeSec: 0, inBytes: 0, outBytes: 0, apiInTok: 0, apiOutTok: 0 };
+        try {
+          const raw = localStorage.getItem(USAGE_STORAGE_KEY);
+          if (!raw) return empty;
+          const parsed = JSON.parse(raw);
+          if (!parsed || parsed.date !== today) return empty;
+          return {
+            date: today,
+            activeSec: Number(parsed.activeSec) || 0,
+            inBytes: Number(parsed.inBytes) || 0,
+            outBytes: Number(parsed.outBytes) || 0,
+            apiInTok: Number(parsed.apiInTok) || 0,
+            apiOutTok: Number(parsed.apiOutTok) || 0,
+          };
+        } catch (_) {
+          return empty;
+        }
+      }
+      const usage = loadDailyUsage();
+      let lastUsageSaveAt = 0;
+
+      function saveDailyUsage(force = false) {
+        const now = Date.now();
+        if (!force && now - lastUsageSaveAt < 1000) return;
+        lastUsageSaveAt = now;
+        try {
+          localStorage.setItem(USAGE_STORAGE_KEY, JSON.stringify(usage));
+        } catch (_) {}
+      }
+
+      function computeUsageMetrics() {
+        const pcmInTok = Math.round((usage.inBytes / 32000) * 25);
+        const pcmOutTok = Math.round((usage.outBytes / 48000) * 25);
+        const inTok = Math.max(usage.apiInTok, pcmInTok);
+        const outTok = Math.max(usage.apiOutTok, pcmOutTok);
+        const totalTok = inTok + outTok;
+        const usd = (inTok * 3.5 + outTok * 21.0) / 1000000;
+        const jpy = usd < 0.002 ? 0 : Math.max(1, Math.round(usd * 150));
+        return { inTok, outTok, totalTok, usd, jpy };
+      }
+
+      function formatDuration(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = s % 60;
+        const pad = (n) => String(n).padStart(2, '0');
+        return h > 0 ? `${h}:${pad(m)}:${pad(r)}` : `${pad(m)}:${pad(r)}`;
+      }
+
+      function renderUsage() {
+        const { inTok, outTok, totalTok, usd, jpy } = computeUsageMetrics();
+        ui.usageTime.textContent = formatDuration(usage.activeSec);
+        ui.usageTok.textContent = totalTok.toLocaleString('en-US');
+        const usdStr = usd > 0 && usd < 0.01 ? `$${usd.toFixed(3)}` : `$${usd.toFixed(2)}`;
+        ui.usageUsd.textContent = usdStr;
+        ui.usageJpy.textContent = `(約${jpy.toLocaleString('en-US')}円)`;
+        ui.usageMeter.title =
+          `入力: ${inTok.toLocaleString('en-US')} tok / 出力: ${outTok.toLocaleString('en-US')} tok ｜ 有料枠目安（1ドル=150円換算・無料枠キーは$0）`;
+      }
+
+      function ensureTodayUsage() {
+        const today = getTodayKey();
+        if (usage.date !== today) {
+          usage.date = today;
+          usage.activeSec = 0;
+          usage.inBytes = 0;
+          usage.outBytes = 0;
+          usage.apiInTok = 0;
+          usage.apiOutTok = 0;
+          saveDailyUsage(true);
+        }
+      }
+
+      function recordApiUsage(promptTokens, responseTokens) {
+        ensureTodayUsage();
+        usage.apiInTok += Number(promptTokens) || 0;
+        usage.apiOutTok += Number(responseTokens) || 0;
+        renderUsage();
+        saveDailyUsage(false);
+      }
+
+      function resetDailyUsage() {
+        usage.date = getTodayKey();
+        usage.activeSec = 0;
+        usage.inBytes = 0;
+        usage.outBytes = 0;
+        usage.apiInTok = 0;
+        usage.apiOutTok = 0;
+        renderUsage();
+        saveDailyUsage(true);
+      }
 
       function showError(msg) {
         if (!msg) {
@@ -1579,6 +1746,10 @@
               return;
             }
             if (msg.type === 'pcm' && listen.ws && listen.ws.readyState === WebSocket.OPEN) {
+              ensureTodayUsage();
+              usage.inBytes += msg.buffer.byteLength;
+              renderUsage();
+              saveDailyUsage(false);
               listen.ws.send(msg.buffer);
             }
           };
@@ -1604,6 +1775,8 @@
                 listen.currentOut += payload.text || '';
                 renderListenStage();
                 if (listen.currentOut.length > 200) commitListenTurn();
+              } else if (payload.type === 'usage') {
+                recordApiUsage(payload.prompt_tokens, payload.response_tokens);
               } else if (payload.type === 'turn_complete') {
                 commitListenTurn();
               } else if (payload.type === 'error') {
@@ -1613,6 +1786,10 @@
               return;
             }
             if (event.data instanceof ArrayBuffer) {
+              ensureTodayUsage();
+              usage.outBytes += event.data.byteLength;
+              renderUsage();
+              saveDailyUsage(false);
               schedulePcm24k(listen.playbackCtx, listen.jaGainNode, listen.activeSources, listen, event.data);
             }
           };
@@ -1729,6 +1906,8 @@
               speak.currentOut += payload.text || '';
               renderSpeakStage();
               if (speak.currentOut.length > 200) commitSpeakTurn();
+            } else if (payload.type === 'usage') {
+              recordApiUsage(payload.prompt_tokens, payload.response_tokens);
             } else if (payload.type === 'turn_complete') {
               commitSpeakTurn();
             } else if (payload.type === 'error') {
@@ -1738,6 +1917,10 @@
             return;
           }
           if (event.data instanceof ArrayBuffer) {
+            ensureTodayUsage();
+            usage.outBytes += event.data.byteLength;
+            renderUsage();
+            saveDailyUsage(false);
             schedulePcm24k(speak.playbackCtx, speak.gainNode, speak.activeSources, speak, event.data);
           }
         };
@@ -1833,6 +2016,10 @@
               speak.ws &&
               speak.ws.readyState === WebSocket.OPEN
             ) {
+              ensureTodayUsage();
+              usage.inBytes += msg.buffer.byteLength;
+              renderUsage();
+              saveDailyUsage(false);
               speak.ws.send(msg.buffer);
             }
           };
@@ -1933,8 +2120,10 @@
         const now = new Date();
         const pad = (n) => String(n).padStart(2, '0');
         const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+        const { totalTok } = computeUsageMetrics();
         const lines = [
           `## Xスペース 同時通訳メモ (${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())})`,
+          `- **累計目安**: ${formatDuration(usage.activeSec)} / 約 ${totalTok.toLocaleString('en-US')} tok`,
           '',
         ];
         for (const e of timelineEntries) {
@@ -2065,9 +2254,20 @@
         }
       });
 
-      // Timeline events
+      // Timeline & usage events
       ui.saveMdBtn.addEventListener('click', saveMarkdown);
       ui.clearBtn.addEventListener('click', clearTimeline);
+      ui.usageResetBtn.addEventListener('click', resetDailyUsage);
+
+      renderUsage();
+      setInterval(() => {
+        if (listen.running || isSpeakingNow()) {
+          ensureTodayUsage();
+          usage.activeSec += 1;
+          renderUsage();
+          saveDailyUsage(false);
+        }
+      }, 1000);
 
       // Initial device & health check
       refreshAudioDevices();

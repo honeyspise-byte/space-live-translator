@@ -1,4 +1,4 @@
-## スペース同時通訳リスナー / Space Live Translator v1.1 (MIT)
+## スペース同時通訳リスナー / Space Live Translator v1.2 (MIT)
 
 海外の X スペースやブラウザ上のライブ配信音声を外側から拾って **日本語の声＋字幕で聞き**、自分の日本語マイク音声を **英語など6言語の音声＋大型カンペへリアルタイム通訳して返す**、軽量ローカル双方向ツールです。上部の切替で **「聞くのみ（シンプル）」** にも1クリックで戻せます。
 
@@ -18,6 +18,7 @@ A lightweight local two-way live translator for browser tabs (such as X Spaces) 
 - **話す側（日本語 → 6言語）**：英語・韓国語・中国語・スペイン語・フランス語・ドイツ語に対応。`長押し` または `連続トーク` 中だけマイク音声を送り、発話中は聞く側の音量を自動で `25%` に下げます。大型カンペ（1クリックコピー付）を表示し、出力先（`setSinkId`）で `VB-Cable` 等の仮想ケーブルを選べば通訳音声をそのままスペースのマイクへ流せます。
 - **60分枠の自動再接続＆対訳メモ保存**：連続接続上限（約60分）に近づく `GoAway` を検知して自動再接続し、聞く・話す双方の確定ログを `.md` ファイルとして1クリック保存できます。
 - **選べる通訳ボイス（7種類）**：聞く側・話す側の両方で、`Fola` / `Zephyr` / `Aoede` / `Kore` / `Puck` / `Charon` の6種プリセット音声と「声色をまねる（自動コピー）」をドロップダウンから自由に選べます。
+- **リアルタイム使用量メーター**：ヘッダーに通訳時間・推定トークン数・目安コスト（USD/円、当日累計自動保存・1クリックリセット）と Google AI Studio Usage への直リンクを表示します。
 
 ### 60秒クイックスタート
 
@@ -85,6 +86,7 @@ python server.py --self-test
 - **Speak (`JA -> EN / KO / ZH / ES / FR / DE`)**: Push-to-talk or continuous toggle sends mic audio only while active and automatically ducks the Listen panel to `25%`. Includes a large one-click copyable teleprompter card and selectable output devices (`setSinkId`) for routing into virtual cables like `VB-Cable`.
 - **Auto-Reconnect & Shared Markdown Export**: Seamlessly rotates sessions on `GoAway` (~60 min limit) and saves both sides of the conversation to a timestamped `.md` log.
 - **7 Selectable Translation Voices**: Choose between 6 preset voices (`Fola`, `Zephyr`, `Aoede`, `Kore`, `Puck`, `Charon`) or automatic speaker voice replication independently for both Listen and Speak panels.
+- **Live Token & Cost Meter**: Displays active translation duration, estimated tokens (25 tok/s audio + server `usage_metadata`), and estimated USD/JPY cost in the header with same-day `localStorage` persistence, one-click reset, and a direct link to Google AI Studio Usage.
 
 ### 60-Second Quick Start
 
